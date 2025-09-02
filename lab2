@@ -1,0 +1,168 @@
+import pandas as pd
+import numpy as np
+import statistics
+import seaborn as sns
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import LabelEncoder, OneHotEncoder, MinMaxScaler, StandardScaler
+
+# -------------------- Load Data --------------------
+excel_path = r"C:\Users\winne\Downloads\Lab Session Data (1).xlsx"
+purchase_data = pd.read_excel(excel_path, sheet_name="Purchase data")
+irctc_data = pd.read_excel(excel_path, sheet_name="IRCTC Stock Price")
+thyroid_data = pd.read_excel(excel_path, sheet_name="thyroid0387_UCI")
+
+# -------------------- A1 --------------------
+def task_A1():
+    A = purchase_data[["Candies (#)", "Mangoes (Kg)", "Milk Packets (#)"]].to_numpy()
+    C = purchase_data[["Payment (Rs)"]].to_numpy()
+
+    # Dimensionality of vector space = number of independent columns
+    dimensionality = A.shape[1]
+    num_vectors = A.shape[0]
+    rank_A = np.linalg.matrix_rank(A)
+
+    # Pseudo-inverse solution for X (cost per product)
+    X = np.linalg.pinv(A).dot(C)
+
+    return dimensionality, num_vectors, rank_A, X
+
+# -------------------- A2 --------------------
+def task_A2():
+    purchase_data["Category"] = np.where(purchase_data["Payment (Rs)"] > 200, "RICH", "POOR")
+    X = purchase_data[["Candies (#)", "Mangoes (Kg)", "Milk Packets (#)"]]
+    y = purchase_data["Category"]
+    return X, y
+
+# -------------------- A3 --------------------
+def task_A3():
+    prices = irctc_data.iloc[:, 3]  # Column D
+    mean_price = statistics.mean(prices)
+    var_price = statistics.variance(prices)
+
+    # Wednesdays (Day = 'Wed')
+    wed_prices = irctc_data[irctc_data['Day'] == 'Wed'].iloc[:, 3]
+    mean_wed = statistics.mean(wed_prices)
+
+    # April data (Month = 'Apr')
+    apr_prices = irctc_data[irctc_data['Month'] == 'Apr'].iloc[:, 3]
+    mean_apr = statistics.mean(apr_prices)
+
+    # Probability of loss (Chg% < 0)
+    prob_loss = (irctc_data.iloc[:, 8] < 0).mean()
+
+    # Probability of profit on Wednesday
+    prob_profit_wed = (irctc_data[irctc_data['Day'] == 'Wed'].iloc[:, 8] > 0).mean()
+
+    # Conditional probability: profit | Wednesday
+    prob_profit_given_wed = prob_profit_wed
+
+    # Scatter plot
+    plt.scatter(irctc_data['Day'], irctc_data.iloc[:, 8])
+    plt.xlabel("Day of Week")
+    plt.ylabel("Chg%")
+    plt.title("Chg% vs Day of Week")
+    plt.show()
+
+    return mean_price, var_price, mean_wed, mean_apr, prob_loss, prob_profit_wed, prob_profit_given_wed
+
+# -------------------- A4 --------------------
+def task_A4():
+    summary = {}
+    for col in thyroid_data.columns:
+        dtype = thyroid_data[col].dtype
+        summary[col] = {
+            "dtype": str(dtype),
+            "missing": thyroid_data[col].isna().sum(),
+            "unique_values": thyroid_data[col].nunique()
+        }
+    numeric_summary = thyroid_data.describe().T[["mean", "std", "min", "max"]]
+    return summary, numeric_summary
+
+# -------------------- A5 --------------------
+def task_A5():
+    v1 = thyroid_data.iloc[0]
+    v2 = thyroid_data.iloc[1]
+    bin_mask = ((v1.isin([0, 1])) & (v2.isin([0, 1])))
+    v1_bin, v2_bin = v1[bin_mask], v2[bin_mask]
+    
+
+    f11 = ((v1_bin == 1) & (v2_bin == 1)).sum()
+    f00 = ((v1_bin == 0) & (v2_bin == 0)).sum()
+    f01 = ((v1_bin == 0) & (v2_bin == 1)).sum()
+    f10 = ((v1_bin == 1) & (v2_bin == 0)).sum()
+
+    JC = f11 / (f01 + f10 + f11)
+    SMC = (f11 + f00) / (f00 + f01 + f10 + f11)
+
+    return JC, SMC
+
+# -------------------- A6 --------------------
+def task_A6():
+    v1 = thyroid_data.select_dtypes(include=["number"]).iloc[0].fillna(0).to_numpy()
+
+    v2 = thyroid_data.iloc[1].astype(float).fillna(0).to_numpy()
+
+    cos_sim = np.dot(v1, v2) / (np.linalg.norm(v1) * np.linalg.norm(v2))
+    return cos_sim
+
+# -------------------- A7 --------------------
+def task_A7():
+    subset = thyroid_data.iloc[:20].astype(float).fillna(0)
+    n = len(subset)
+    jc_matrix = np.zeros((n, n))
+    smc_matrix = np.zeros((n, n))
+    cos_matrix = np.zeros((n, n))
+
+    for i in range(n):
+        for j in range(n):
+            v1, v2 = subset.iloc[i], subset.iloc[j]
+            f11 = ((v1 == 1) & (v2 == 1)).sum()
+            f00 = ((v1 == 0) & (v2 == 0)).sum()
+            f01 = ((v1 == 0) & (v2 == 1)).sum()
+            f10 = ((v1 == 1) & (v2 == 0)).sum()
+            jc_matrix[i, j] = f11 / (f01 + f10 + f11 + 1e-9)
+            smc_matrix[i, j] = (f11 + f00) / (f00 + f01 + f10 + f11 + 1e-9)
+            cos_matrix[i, j] = np.dot(v1, v2) / (np.linalg.norm(v1) * np.linalg.norm(v2) + 1e-9)
+
+    sns.heatmap(jc_matrix, annot=False)
+    plt.title("Jaccard Coefficient Heatmap")
+    plt.show()
+    sns.heatmap(smc_matrix, annot=False)
+    plt.title("SMC Heatmap")
+    plt.show()
+    sns.heatmap(cos_matrix, annot=False)
+    plt.title("Cosine Similarity Heatmap")
+    plt.show()
+
+# -------------------- A8 --------------------
+def task_A8():
+    imputed = thyroid_data.copy()
+    for col in imputed.columns:
+        if imputed[col].dtype == 'object':
+            imputed[col].fillna(imputed[col].mode()[0], inplace=True)
+        else:
+            if abs(imputed[col].skew()) > 1:
+                imputed[col].fillna(imputed[col].median(), inplace=True)
+            else:
+                imputed[col].fillna(imputed[col].mean(), inplace=True)
+    return imputed
+
+# -------------------- A9 --------------------
+def task_A9():
+    numeric_cols = thyroid_data.select_dtypes(include=[np.number]).columns
+    scaler = MinMaxScaler()
+    normalized = thyroid_data.copy()
+    normalized[numeric_cols] = scaler.fit_transform(normalized[numeric_cols].fillna(0))
+    return normalized
+
+# -------------------- MAIN --------------------
+if __name__ == "__main__":
+    print("A1:", task_A1())
+    print("A2 (features, labels):", task_A2()[0].shape, task_A2()[1].value_counts())
+    print("A3:", task_A3())
+    print("A4 Summary keys:", list(task_A4()[0].keys())[:5])
+    print("A5:", task_A5())
+    print("A6:", task_A6())
+    task_A7()
+    print("A8: Imputation done")
+    print("A9: Normalization done")
